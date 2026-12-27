@@ -63,6 +63,7 @@ class WebhookHandler:
     log: logging.Logger
     bot: "GitHubBot"
     msgtype: MessageType
+    util: TemplateUtil
     messages: TemplateManager
     templates: TemplateManager
     pending_aggregations: Dict[UUID, Deque[PendingAggregation]]
@@ -72,9 +73,34 @@ class WebhookHandler:
         self.log = self.bot.log.getChild("webhook")
         self.msgtype = MessageType(bot.config["message_options.msgtype"]) or MessageType.NOTICE
         PendingAggregation.timeout = int(bot.config["message_options.aggregation_timeout"])
+        self.util = self._make_util()
         self.messages = TemplateManager(self.bot.config, "messages")
         self.templates = TemplateManager(self.bot.config, "templates")
         self.pending_aggregations = defaultdict(lambda: deque())
+
+    def _make_util(self) -> TemplateUtil:
+        def get_limit(key: str, default: int) -> Optional[int]:
+            try:
+                value = self.bot.config[key]
+            except KeyError:
+                return default
+            if value is None:
+                return None
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                self.log.warning(f"Invalid value for {key}: {value!r}, using default {default}")
+                return default
+
+        return TemplateUtil(
+            max_body_length=get_limit(
+                "message_options.max_body_length", TemplateUtil.default_max_body_length
+            ),
+            max_commit_length=get_limit(
+                "message_options.max_commit_message_length",
+                TemplateUtil.default_max_commit_length,
+            ),
+        )
 
     def reload_config(self) -> None:
         self.messages.reload()
@@ -83,6 +109,7 @@ class WebhookHandler:
             MessageType(self.bot.config["message_options.msgtype"]) or MessageType.NOTICE
         )
         PendingAggregation.timeout = int(self.bot.config["message_options.aggregation_timeout"])
+        self.util = self._make_util()
 
     async def __call__(
         self, evt_type: EventType, evt: Event, delivery_id: str, info: WebhookInfo
@@ -171,7 +198,7 @@ class WebhookHandler:
             **expand_enum(ACTION_CLASSES.get(evt_type)),
             **OTHER_ENUMS,
             "target_room_id": room_id,
-            "util": TemplateUtil,
+            "util": self.util,
             "abort": abort,
             "aggregation": aggregation,
         }

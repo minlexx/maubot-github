@@ -26,6 +26,14 @@ message_options:
     # This is used for combining label adding and other such things into one message.
     # If set to -1, aggregations will be disabled
     aggregation_timeout: 1
+    # Maximum number of characters to show from comment bodies, issue/PR descriptions
+    # and review bodies. Longer texts are truncated and an ellipsis is appended.
+    # Set to 0 or null to disable truncation.
+    max_body_length: 200
+    # Maximum number of characters to show from each commit message on push events.
+    # Only the first line of the commit message is shown.
+    # Set to 0 or null to disable truncation.
+    max_commit_message_length: 72
 
 # Templates are Jinja2 templates that get all the event fields as arguments,
 # like message templates do. You can insert them into messages and other
@@ -136,7 +144,7 @@ messages:
         {% if action == OPENED %}
             opened {{ templates.issue_link }}<br/>
             {% if issue.body %}
-                <blockquote>{{ issue.body|markdown }}</blockquote>
+                <blockquote>{{ util.truncate_body(issue.body)|markdown }}</blockquote>
             {% endif %}
             {{ fancy_labels(issue.labels) }}
         {% elif action == LABELED %}           {% do abort() %}
@@ -161,7 +169,7 @@ messages:
             {% else %}opened{% endif %}
             {{ templates.pr_link }}<br/>
             {% if pull_request.body %}
-                <blockquote>{{ pull_request.body|markdown }}</blockquote>
+                <blockquote>{{ util.truncate_body(pull_request.body)|markdown }}</blockquote>
             {% endif %}
             {{ fancy_labels(pull_request.labels) }}
         {% elif action == CLOSED %}
@@ -202,7 +210,7 @@ messages:
             <a href="{{ review.html_url }}">{{ review.state.action_str }}</a>
             {{ templates.pr_link }}
             {%- if review.body %}
-                : <blockquote>{{ review.body|markdown }}</blockquote>
+                : <blockquote>{{ util.truncate_body(review.body)|markdown }}</blockquote>
             {% endif %}
         {% else %}
             {% do abort() %}
@@ -221,7 +229,7 @@ messages:
                 reopened and
             {% endif %}
             <a data-mautrix-exclude-plaintext href="{{ comment.html_url }}">commented</a> on {{ templates.issue_link }}:
-            <blockquote>{{ comment.body|markdown }}</blockquote>
+            <blockquote>{{ util.truncate_body(comment.body)|markdown }}</blockquote>
         {% else %}
             {{ action }}
             {{ personal_link(comment.user, possessive=True) }}

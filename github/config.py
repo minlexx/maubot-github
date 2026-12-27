@@ -32,6 +32,8 @@ class Config(BaseProxyConfig):
         helper.copy("command_options.prefix")
         helper.copy("message_options.msgtype")
         helper.copy("message_options.aggregation_timeout")
+        helper.copy("message_options.max_body_length")
+        helper.copy("message_options.max_commit_message_length")
         helper.copy("templates")
         helper.copy("macros")
         helper.copy_dict("messages")
